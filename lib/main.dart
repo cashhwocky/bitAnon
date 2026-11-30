@@ -1,4 +1,5 @@
-﻿import 'dart:async';
+﻿import 'setup_screen.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -51,7 +52,7 @@ class BitAnonApp extends StatelessWidget {
           foregroundColor: kTermGreen,
         ),
       ),
-      home: const TerminalChatScreen(),
+      home: AuthGate(child: const TerminalChatScreen()),
     );
   }
 }
@@ -677,3 +678,4 @@ class _TerminalChatScreenState extends State<TerminalChatScreen> {
     );
   }
 }
+
