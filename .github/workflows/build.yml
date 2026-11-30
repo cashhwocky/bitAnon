@@ -1,4 +1,4 @@
-﻿name: Build bitAnon APK
+﻿name: Build & Sign bitAnon APK
 
 on:
   push:
@@ -23,123 +23,11 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Generate Android project scaffolding
-        run: flutter create --platforms=android --org com.cashhwocky --project-name bitanon .
-
-      - name: Configure Manifest and Custom Hacker Adaptive Icon
+      - name: Ensure Android project exists
         run: |
-          python3 - << 'EOF'
-          import os, struct, zlib
-
-          # 1. Patch AndroidManifest.xml
-          manifest_path = "android/app/src/main/AndroidManifest.xml"
-          s = open(manifest_path).read()
-          if "android.permission.INTERNET" not in s:
-              s = s.replace("<application", '    <uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
-          s = s.replace('android:label="bitanon"', 'android:label="bitAnon"')
-          if "android:roundIcon" not in s:
-              s = s.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher"')
-          open(manifest_path, "w").write(s)
-
-          res = "android/app/src/main/res"
-          os.makedirs(f"{res}/drawable", exist_ok=True)
-          os.makedirs(f"{res}/mipmap-anydpi-v26", exist_ok=True)
-
-          # 2. Adaptive Icon Background (Pure AMOLED Black with subtle dark-green grid)
-          bg_xml = """<?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <path android:fillColor="#000000" android:pathData="M0,0h108v108h-108z"/>
-              <path android:strokeColor="#08240E" android:strokeWidth="1" android:pathData="M0,27h108 M0,54h108 M0,81h108 M27,0v108 M54,0v108 M81,0v108"/>
-          </vector>
-          """
-          open(f"{res}/drawable/ic_launcher_background.xml", "w").write(bg_xml.strip())
-
-          # 3. Adaptive Icon Foreground (Hacker terminal box + neon green >_ prompt)
-          fg_xml = """<?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <path
-                  android:fillColor="#071A0B"
-                  android:strokeColor="#00FF41"
-                  android:strokeWidth="2.5"
-                  android:pathData="M28,32 L80,32 A4,4 0 0,1 84,36 L84,72 A4,4 0 0,1 80,76 L28,76 A4,4 0 0,1 24,72 L24,36 A4,4 0 0,1 28,32 Z"/>
-              <path
-                  android:strokeColor="#00FF41"
-                  android:strokeWidth="5.5"
-                  android:strokeLineCap="round"
-                  android:strokeLineJoin="round"
-                  android:pathData="M35,45 L49,54 L35,63"/>
-              <path
-                  android:strokeColor="#00FF41"
-                  android:strokeWidth="5.5"
-                  android:strokeLineCap="round"
-                  android:pathData="M55,63 L73,63"/>
-          </vector>
-          """
-          open(f"{res}/drawable/ic_launcher_foreground.xml", "w").write(fg_xml.strip())
-
-          # 4. Monochrome Icon (for Material You themed icons)
-          mono_xml = """<?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <path
-                  android:strokeColor="#FFFFFF"
-                  android:strokeWidth="6"
-                  android:strokeLineCap="round"
-                  android:strokeLineJoin="round"
-                  android:pathData="M33,43 L49,54 L33,65"/>
-              <path
-                  android:strokeColor="#FFFFFF"
-                  android:strokeWidth="6"
-                  android:strokeLineCap="round"
-                  android:pathData="M54,65 L75,65"/>
-          </vector>
-          """
-          open(f"{res}/drawable/ic_launcher_monochrome.xml", "w").write(mono_xml.strip())
-
-          # 5. Adaptive Icon Descriptor (API 26+)
-          adaptive_xml = """<?xml version="1.0" encoding="utf-8"?>
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@drawable/ic_launcher_background"/>
-              <foreground android:drawable="@drawable/ic_launcher_foreground"/>
-              <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>
-          </adaptive-icon>
-          """
-          open(f"{res}/mipmap-anydpi-v26/ic_launcher.xml", "w").write(adaptive_xml.strip())
-
-          # 6. Replace legacy PNG mipmaps so Flutter logo is completely gone
-          def make_png(size):
-              raw = bytearray()
-              for y in range(size):
-                  raw.append(0)
-                  for x in range(size):
-                      # Pure black with neon green border + inner bar
-                      border = x < size // 12 or x >= size - size // 12 or y < size // 12 or y >= size - size // 12
-                      cursor = (size * 52 // 100 <= x <= size * 78 // 100) and (size * 62 // 100 <= y <= size * 70 // 100)
-                      if border or cursor:
-                          raw.extend((0, 255, 65, 255))
-                      else:
-                          raw.extend((0, 0, 0, 255))
-              def chunk(tag, data):
-                  return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
-              ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
-              return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw))) + chunk(b"IEND", b"")
-
-          for folder, sz in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
-              p = f"{res}/{folder}/ic_launcher.png"
-              if os.path.exists(f"{res}/{folder}"):
-                  open(p, "wb").write(make_png(sz))
-          EOF
+          if [ ! -d "android" ]; then
+            flutter create --platforms=android --org com.cashhwocky --project-name bitanon .
+          fi
 
       - name: Install dependencies
         run: flutter pub get
@@ -147,12 +35,27 @@ jobs:
       - name: Build Release APK
         run: flutter build apk --release
 
-      - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk bitAnon.apk
+      - name: Sign Release APK with Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.BITANON_KEYSTORE_B64 }}
+          STORE_PASS: ${{ secrets.BITANON_STORE_PASS }}
+          KEY_PASS: ${{ secrets.BITANON_KEY_PASS }}
+          KEY_ALIAS: ${{ secrets.BITANON_KEY_ALIAS }}
+        run: |
+          APK_SRC="build/app/outputs/flutter-apk/app-release.apk"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > release.jks
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
+            "$BUILD_TOOLS/zipalign" -p -f 4 "$APK_SRC" aligned.apk
+            "$BUILD_TOOLS/apksigner" sign --ks release.jks --ks-key-alias "${KEY_ALIAS:-bitanon}" --ks-pass "pass:$STORE_PASS" --key-pass "pass:$KEY_PASS" --out bitAnon.apk aligned.apk
+            rm -f release.jks aligned.apk
+          else
+            cp "$APK_SRC" bitAnon.apk
+          fi
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.${{ github.run_number }}
-          name: bitAnon v1.1.${{ github.run_number }}
+          tag_name: v1.0.${{ github.run_number }}
+          name: bitAnon v1.0.${{ github.run_number }}
           files: bitAnon.apk
