@@ -29,6 +29,81 @@ jobs:
             flutter create --platforms=android --org com.cashhwocky --project-name bitanon .
           fi
 
+      - name: Apply bitAnon Material You Adaptive Icon
+        run: |
+          python3 - << 'EOF'
+          import glob, os, shutil
+
+          res = "android/app/src/main/res"
+          os.makedirs(f"{res}/drawable", exist_ok=True)
+          os.makedirs(f"{res}/mipmap-anydpi-v26", exist_ok=True)
+
+          # Remove default Flutter raster ic_launcher PNGs so adaptive vector icon wins cleanly
+          for p in glob.glob(f"{res}/mipmap-*/ic_launcher.png"):
+              os.remove(p)
+
+          # Also ensure AndroidManifest uses @mipmap/ic_launcher and roundIcon
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest_path):
+              m = open(manifest_path, "r", encoding="utf-8").read()
+              m = m.replace('android:label="bitanon"', 'android:label="bitAnon"')
+              if 'android:roundIcon=' not in m:
+                  m = m.replace(
+                      'android:icon="@mipmap/ic_launcher"',
+                      'android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher"'
+                  )
+              open(manifest_path, "w", encoding="utf-8").write(m)
+
+          bg_xml = """<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#000000" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#1C1926" android:pathData="M54,12 A42,42 0 1,0 54,96 A42,42 0 1,0 54,12 Z"/>
+          </vector>"""
+          open(f"{res}/drawable/ic_launcher_background.xml", "w", encoding="utf-8").write(bg_xml.strip())
+
+          fg_xml = """<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#D0BCFF"
+                  android:pathData="M54,26 L74,40 L74,64 L54,80 L34,64 L34,40 Z"/>
+              <path
+                  android:fillColor="#141218"
+                  android:pathData="M41,47 L51,47 L51,53 L41,53 Z M57,47 L67,47 L67,53 L57,53 Z"/>
+              <path
+                  android:fillColor="#EADDFF"
+                  android:pathData="M45,61 L63,61 L54,69 Z"/>
+          </vector>"""
+          open(f"{res}/drawable/ic_launcher_foreground.xml", "w", encoding="utf-8").write(fg_xml.strip())
+
+          mono_xml = """<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M54,26 L74,40 L74,64 L54,80 L34,64 L34,40 Z M41,47 L41,53 L51,53 L51,47 Z M57,47 L57,53 L67,53 L67,47 Z"/>
+          </vector>"""
+          open(f"{res}/drawable/ic_launcher_monochrome.xml", "w", encoding="utf-8").write(mono_xml.strip())
+
+          adaptive_xml = """<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background"/>
+              <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+              <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>
+          </adaptive-icon>"""
+          open(f"{res}/mipmap-anydpi-v26/ic_launcher.xml", "w", encoding="utf-8").write(adaptive_xml.strip())
+          EOF
+
       - name: Install dependencies
         run: flutter pub get
 
