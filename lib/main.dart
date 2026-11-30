@@ -52,7 +52,7 @@ class BitAnonApp extends StatelessWidget {
           foregroundColor: kTermGreen,
         ),
       ),
-      home: AuthGate(child: const TerminalChatScreen()),
+      home: AuthGate(serverClientId: 'PASTE_WEB_CLIENT_ID_HERE', child: const TerminalChatScreen()),
     );
   }
 }
@@ -678,4 +678,5 @@ class _TerminalChatScreenState extends State<TerminalChatScreen> {
     );
   }
 }
+
 
